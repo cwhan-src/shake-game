@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>흔들어서 커밋하기</title>
+<style>
+  :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8b949e; --ok:#3fb950; --accent:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         gap:18px; padding:24px; background:var(--bg); color:var(--fg);
+         font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; text-align:center;
+         -webkit-user-select:none; user-select:none; }
+  h1 { margin:0; font-size:1.6rem; }
+  p { margin:0; color:var(--muted); }
+  .gauge { width:min(320px,90vw); height:36px; border:2px solid var(--muted); border-radius:18px; overflow:hidden; }
+  .fill { height:100%; width:0; background:linear-gradient(90deg,var(--accent),var(--ok)); transition:width .1s linear; }
+  #pct { font-size:2.4rem; font-weight:700; font-variant-numeric:tabular-nums; }
+  button { font:inherit; font-size:1.1rem; padding:14px 28px; border:0; border-radius:12px; cursor:pointer;
+           background:var(--accent); color:#0d1117; font-weight:700; touch-action:manipulation; }
+  button.big { width:min(320px,90vw); padding:28px; font-size:1.4rem; }
+  button:active { transform:scale(.97); }
+  [hidden] { display:none !important; }
+  pre { width:min(360px,92vw); margin:0; padding:16px; background:#161b22; border:1px solid #30363d; border-radius:10px;
+        text-align:left; white-space:pre-wrap; word-break:break-word; color:var(--ok);
+        font-family:ui-monospace,Consolas,monospace; -webkit-user-select:text; user-select:text; }
+  body.shake .gauge { animation:wobble .15s; }
+  @keyframes wobble { 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+</style>
+</head>
+<body>
+  <h1>흔들어서 커밋하기</h1>
+  <p id="hint">휴대폰을 흔들어 게이지를 100%까지 채우세요.</p>
+
+  <section id="start">
+    <button id="startBtn">시작</button>
+  </section>
+
+  <section id="play" hidden style="display:flex;flex-direction:column;align-items:center;gap:18px">
+    <div id="pct">0%</div>
+    <div class="gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gauge"><div class="fill" id="fill"></div></div>
+    <p id="mode"></p>
+    <button id="tapBtn" class="big" hidden>연타!</button>
+  </section>
+
+  <section id="done" hidden style="display:flex;flex-direction:column;align-items:center;gap:14px">
+    <p>성공! 오늘의 커밋 메시지:</p>
+    <pre id="msg"></pre>
+    <div>
+      <button id="copyBtn">복사</button>
+      <button id="againBtn">다시 하기</button>
+    </div>
+  </section>
+
+<script>
+const $ = id => document.getElementById(id);
+const GOAL = 100;
+const SHAKE_THRESHOLD = 15;   // m/s² 변화량. 보통 걷기보다 크고 가볍게 흔드는 정도
+const DECAY_PER_SEC = 4;      // 멈추면 천천히 줄어듦
+let level = 0, playing = false, last = null, lastBeat = 0, audio = null;
+
+// 성공 시 만들 커밋 메시지 조각
+const TYPES = ["feat","fix","refactor","perf","docs","style","test","chore"];
+const SCOPES = ["ui","api","auth","deps","core","build","mobile","game"];
+const SUBJECTS = [
+  "흔들어서 버그를 털어냄","게이지가 넘치는 문제 수정","가속도 센서로 생산성 향상",
+  "손목 스냅으로 리팩터링 완료","세게 흔들어 캐시 무효화","팔 운동 끝에 테스트 통과",
+  "진동 피드백 추가","흔들림 보정 로직 정리","커밋 전에 한 번 더 흔듦"
+];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function makeCommitMessage(seconds, mode) {
+  return `${pick(TYPES)}(${pick(SCOPES)}): ${pick(SUBJECTS)}\n\n` +
+         `${mode} 모드로 ${seconds.toFixed(1)}초 만에 게이지 100% 달성.`;
+}
+
+// 소리: 게이지 높을수록 높은 음
+function beep(freq, dur = 0.05) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = freq; g.gain.value = 0.08;
+    o.connect(g).connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + dur);
+  } catch (_) {}
+}
+const buzz = p => navigator.vibrate && navigator.vibrate(p);
+
+function render() {
+  const v = Math.round(level);
+  $("fill").style.width = v + "%";
+  $("pct").textContent = v + "%";
+  $("gauge").setAttribute("aria-valuenow", v);
+}
+
+function add(amount) {
+  if (!playing) return;
+  level = Math.min(GOAL, level + amount);
+  document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake");
+  const now = performance.now();
+  if (now - lastBeat > 80) { beep(300 + level * 6); buzz(15); lastBeat = now; }
+  render();
+  if (level >= GOAL) win();
+}
+
+let startedAt = 0, modeName = "";
+function win() {
+  playing = false;
+  buzz([100, 50, 100, 50, 200]);
+  [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, 0.15), i * 120));
+  $("msg").textContent = makeCommitMessage((performance.now() - startedAt) / 1000, modeName);
+  $("play").hidden = true; $("done").hidden = false;
+  $("hint").textContent = "다시 하려면 아래 버튼을 누르세요.";
+}
+
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity || e.acceleration;
+  if (!a || a.x == null) return;
+  if (last) {
+    const delta = Math.abs(a.x - last.x) + Math.abs(a.y - last.y) + Math.abs(a.z - last.z);
+    if (delta > SHAKE_THRESHOLD) add(delta / 8);
+  }
+  last = { x: a.x, y: a.y, z: a.z };
+}
+
+// 멈추면 게이지 감소
+let prevT = performance.now();
+(function tick(t) {
+  if (playing && level > 0 && level < GOAL) { level = Math.max(0, level - DECAY_PER_SEC * (t - prevT) / 1000); render(); }
+  prevT = t;
+  requestAnimationFrame(tick);
+})(prevT);
+
+function useButtons(reason) {
+  modeName = "버튼";
+  $("mode").textContent = reason + " 버튼을 연타하세요.";
+  $("hint").textContent = "센서 대신 버튼으로 플레이합니다.";
+  $("tapBtn").hidden = false;
+}
+
+async function start() {
+  level = 0; last = null; render();
+  $("start").hidden = true; $("done").hidden = true; $("play").hidden = false;
+  $("tapBtn").hidden = true;
+  $("hint").textContent = "휴대폰을 흔들어 게이지를 100%까지 채우세요.";
+  playing = true; startedAt = performance.now();
+  beep(440); // 사용자 동작 안에서 오디오 잠금 해제
+
+  if (!("DeviceMotionEvent" in window)) return useButtons("이 기기는 흔들기 센서가 없습니다.");
+  // iOS 13+: 버튼 클릭 안에서 권한 요청해야 함
+  if (typeof DeviceMotionEvent.requestPermission === "function") {
+    try {
+      if (await DeviceMotionEvent.requestPermission() !== "granted") return useButtons("센서 권한이 거부됐습니다.");
+    } catch (_) { return useButtons("센서 권한을 받을 수 없습니다."); }
+  }
+  modeName = "흔들기";
+  window.addEventListener("devicemotion", onMotion);
+  $("mode").textContent = "흔드는 중…";
+  // 데스크톱처럼 이벤트가 안 오는 기기는 2초 뒤 버튼으로 전환
+  setTimeout(() => { if (playing && !last) useButtons("센서 신호가 없습니다."); }, 2000);
+}
+
+$("startBtn").onclick = start;
+$("againBtn").onclick = start;
+$("tapBtn").onclick = () => add(6);
+$("copyBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText($("msg").textContent); $("copyBtn").textContent = "복사됨"; }
+  catch (_) { $("copyBtn").textContent = "길게 눌러 복사"; }
+  setTimeout(() => $("copyBtn").textContent = "복사", 1500);
+};
+</script>
+</body>
+</html>
