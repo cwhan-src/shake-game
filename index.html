@@ -1,172 +1,504 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>흔들어서 커밋하기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0d0b1a">
+<title>버그 털기 🐛 Bug Shaker</title>
 <style>
-  :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8b949e; --ok:#3fb950; --accent:#58a6ff; }
-  * { box-sizing:border-box; }
-  body { margin:0; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center;
-         gap:18px; padding:24px; background:var(--bg); color:var(--fg);
-         font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; text-align:center;
-         -webkit-user-select:none; user-select:none; }
-  h1 { margin:0; font-size:1.6rem; }
-  p { margin:0; color:var(--muted); }
-  .gauge { width:min(320px,90vw); height:36px; border:2px solid var(--muted); border-radius:18px; overflow:hidden; }
-  .fill { height:100%; width:0; background:linear-gradient(90deg,var(--accent),var(--ok)); transition:width .1s linear; }
-  #pct { font-size:2.4rem; font-weight:700; font-variant-numeric:tabular-nums; }
-  button { font:inherit; font-size:1.1rem; padding:14px 28px; border:0; border-radius:12px; cursor:pointer;
-           background:var(--accent); color:#0d1117; font-weight:700; touch-action:manipulation; }
-  button.big { width:min(320px,90vw); padding:28px; font-size:1.4rem; }
-  button:active { transform:scale(.97); }
-  [hidden] { display:none !important; }
-  pre { width:min(360px,92vw); margin:0; padding:16px; background:#161b22; border:1px solid #30363d; border-radius:10px;
-        text-align:left; white-space:pre-wrap; word-break:break-word; color:var(--ok);
-        font-family:ui-monospace,Consolas,monospace; -webkit-user-select:text; user-select:text; }
-  body.shake .gauge { animation:wobble .15s; }
-  @keyframes wobble { 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0d0b1a;color:#f4f1ff;overscroll-behavior:none;user-select:none;-webkit-user-select:none;
+  font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+#app{position:fixed;inset:0;height:100dvh;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+#hud{position:absolute;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 0;pointer-events:none}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#time{font-weight:800;font-size:30px;line-height:1;letter-spacing:-1px}
+#time.low{color:#ff5d73;animation:pulse .45s infinite alternate}
+@keyframes pulse{to{transform:scale(1.15)}}
+#count{font-weight:700;font-size:14px;opacity:.9}
+#scoreH{font-weight:800;font-size:15px;color:#facc15}
+#gauge{height:12px;border-radius:99px;background:#ffffff14;margin-top:8px;overflow:hidden;border:1px solid #ffffff26}
+#gfill{height:100%;width:0;background:linear-gradient(90deg,#22d3ee,#4ade80,#facc15);transition:width .15s;box-shadow:0 0 12px #4ade80aa}
+#mode{display:inline-block;margin-top:8px;font-size:12px;padding:3px 9px;border-radius:99px;background:#ffffff12;border:1px solid #ffffff24}
+#combo{position:absolute;left:0;right:0;top:15%;text-align:center;font-weight:900;font-size:46px;pointer-events:none;opacity:0;text-shadow:0 4px 0 #0009,0 0 24px currentColor}
+#banner{position:absolute;left:0;right:0;top:40%;text-align:center;font-weight:900;font-size:26px;pointer-events:none;opacity:0;color:#ff6b81;text-shadow:0 3px 0 #000a}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0}
+#shakeBtn{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);width:min(78vw,340px);height:78px;border:0;border-radius:24px;
+  font:900 28px/1 inherit;font-family:inherit;color:#1b1030;background:linear-gradient(180deg,#ffe066,#ffb703);box-shadow:0 8px 0 #b86e00,0 14px 30px #ffb70355;touch-action:manipulation}
+#shakeBtn:active,#shakeBtn.hit{transform:translateX(-50%) translateY(6px);box-shadow:0 2px 0 #b86e00}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(env(safe-area-inset-top) + 24px) 22px calc(env(safe-area-inset-bottom) + 24px);text-align:center;
+  background:radial-gradient(120% 80% at 50% 30%,#2a1a5ecc,#0d0b1af2 70%)}
+.hidden{display:none!important}
+h1{font-size:clamp(40px,13vw,64px);font-weight:900;letter-spacing:-2px;line-height:1;background:linear-gradient(180deg,#fff,#c4b5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:13px;letter-spacing:4px;opacity:.6;font-weight:700}
+.how{font-size:16px;line-height:1.55;opacity:.92;max-width:330px}
+.how b{color:#facc15}
+.big{border:0;border-radius:20px;padding:18px 40px;font:900 22px/1 inherit;font-family:inherit;color:#1b1030;background:linear-gradient(180deg,#a7f3d0,#34d399);box-shadow:0 7px 0 #0f8a5f,0 12px 30px #34d39955;touch-action:manipulation}
+.big:active{transform:translateY(5px);box-shadow:0 2px 0 #0f8a5f}
+.ghost{border:1px solid #ffffff40;background:#ffffff10;color:#fff;border-radius:14px;padding:10px 16px;font:700 15px/1 inherit;font-family:inherit}
+.bugsRow{font-size:34px;letter-spacing:4px;animation:wig 1.2s ease-in-out infinite alternate}
+@keyframes wig{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+.tiny{font-size:12px;opacity:.55}
+#cdNum{font-size:120px;font-weight:900;text-shadow:0 0 40px #a78bfa}
+#result{justify-content:flex-start;overflow-y:auto;touch-action:pan-y}
+#rTitle{font-size:30px;font-weight:900;margin-top:6px}
+#rScore{font-size:56px;font-weight:900;color:#facc15;line-height:1}
+#rRank{font-size:20px;font-weight:800}
+#rBest{font-size:14px;opacity:.75}
+#msg{width:100%;max-width:420px;text-align:left;white-space:pre-wrap;word-break:break-all;background:#07060f;border:1px solid #ffffff2a;border-radius:14px;padding:14px;font-size:13px;line-height:1.55;color:#c8ffd8;user-select:text;-webkit-user-select:text}
+#msg .t{color:#facc15}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+@media (prefers-reduced-motion:reduce){.bugsRow,#time.low{animation:none}}
 </style>
 </head>
 <body>
-  <h1>흔들어서 커밋하기</h1>
-  <p id="hint">휴대폰을 흔들어 게이지를 100%까지 채우세요.</p>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div id="flash"></div>
+  <div id="hud" class="hidden">
+    <div class="row"><span id="time" class="mono">30.0</span><span id="scoreH" class="mono">0</span><span id="count">🐛 0</span></div>
+    <div id="gauge"><div id="gfill"></div></div>
+    <span id="mode"></span>
+  </div>
+  <div id="combo"></div>
+  <div id="banner"></div>
+  <button id="shakeBtn" class="hidden">흔들기! 📳</button>
 
-  <section id="start">
-    <button id="startBtn">시작</button>
+  <section id="title" class="screen">
+    <div class="sub">BUG SHAKER</div>
+    <h1>버그 털기</h1>
+    <div class="bugsRow">🐛🐞🪲🦗🕷️</div>
+    <p class="how">폰이 <b>버그 가득한 유리병</b>입니다.<br><b>흔들어서</b> 병 입구 밖으로 털어내고, <b>기울여서</b> 모으세요.<br>30초 안에 전부 털면 커밋 완료!</p>
+    <p class="tiny">⭐ 황금 버그는 보너스 · 💣 머지 충돌은 연속으로 세게!</p>
+    <button id="startBtn" class="big">털기 시작 🫨</button>
+    <p class="tiny" id="bestT"></p>
   </section>
 
-  <section id="play" hidden style="display:flex;flex-direction:column;align-items:center;gap:18px">
-    <div id="pct">0%</div>
-    <div class="gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gauge"><div class="fill" id="fill"></div></div>
-    <p id="mode"></p>
-    <button id="tapBtn" class="big" hidden>연타!</button>
+  <section id="countdown" class="screen hidden" style="background:#0d0b1a99">
+    <div id="cdNum" class="mono">3</div>
+    <div id="cdMode" class="how"></div>
   </section>
 
-  <section id="done" hidden style="display:flex;flex-direction:column;align-items:center;gap:14px">
-    <p>성공! 오늘의 커밋 메시지:</p>
-    <pre id="msg"></pre>
-    <div>
-      <button id="copyBtn">복사</button>
-      <button id="againBtn">다시 하기</button>
+  <section id="result" class="screen hidden">
+    <div id="rTitle"></div>
+    <div id="rScore" class="mono">0</div>
+    <div id="rRank"></div>
+    <div id="rBest"></div>
+    <pre id="msg" class="mono"></pre>
+    <div class="btns">
+      <button id="copyBtn" class="ghost">📋 커밋 메시지 복사</button>
+      <button id="shareBtn" class="ghost">📤 공유</button>
     </div>
+    <button id="againBtn" class="big">다시 하기 🔁</button>
   </section>
-
+</div>
 <script>
+(() => {
+'use strict';
 const $ = id => document.getElementById(id);
-const GOAL = 100;
-const SHAKE_THRESHOLD = 15;   // m/s² 변화량. 보통 걷기보다 크고 가볍게 흔드는 정도
-const DECAY_PER_SEC = 4;      // 멈추면 천천히 줄어듦
-let level = 0, playing = false, last = null, lastBeat = 0, audio = null;
+const cv = $('cv'), ctx = cv.getContext('2d');
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KINDS = [{e:'🐛'},{e:'🐞'},{e:'🪲'},{e:'🦗',hop:1},{e:'🕷️'}];
+const GAME_T = 30, N_BUGS = 28, BOSS_HP = 8;
+const SCOPES = ['core','auth','jar','ui','api','deps','legacy','prod','payment','금요일배포','레거시','인턴코드'];
+const TAGS = ['LGTM','fixed','#'+0,'closed','재현 안 됨','works on my machine','hotfix','👍','merged'];
+const FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+let W, H, DPR, jar, G, R;
+const S = { phase:'title', mode:'', bugs:[], fixed:0, total:0, byKind:{}, golden:false, hasGolden:false, combo:0, maxCombo:0, lastFix:0,
+  score:0, timeLeft:GAME_T, boss:null, bossDone:false, cleared:false, shakes:0 };
+let fliers = [], parts = [], texts = [], grav = {x:0, y:1}, tgtGrav = {x:0, y:1}, shakeT = 0, touchG = null, playT = 0;
+let gotMotion = false, gotOrient = false, listening = false, motionDenied = false, lastAcc = null, lastShake = 0;
+const best = () => +(localStorage.getItem('bugShakerBest') || 0);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
-// 성공 시 만들 커밋 메시지 조각
-const TYPES = ["feat","fix","refactor","perf","docs","style","test","chore"];
-const SCOPES = ["ui","api","auth","deps","core","build","mobile","game"];
-const SUBJECTS = [
-  "흔들어서 버그를 털어냄","게이지가 넘치는 문제 수정","가속도 센서로 생산성 향상",
-  "손목 스냅으로 리팩터링 완료","세게 흔들어 캐시 무효화","팔 운동 끝에 테스트 통과",
-  "진동 피드백 추가","흔들림 보정 로직 정리","커밋 전에 한 번 더 흔듦"
-];
-const pick = a => a[Math.floor(Math.random() * a.length)];
-function makeCommitMessage(seconds, mode) {
-  return `${pick(TYPES)}(${pick(SCOPES)}): ${pick(SUBJECTS)}\n\n` +
-         `${mode} 모드로 ${seconds.toFixed(1)}초 만에 게이지 100% 달성.`;
+/* ---------- layout ---------- */
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 3); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR | 0; cv.height = H * DPR | 0; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const jw = Math.min(W * 0.84, H * 0.56);
+  jar = { l:(W - jw) / 2, r:(W + jw) / 2, t:H * 0.25, b:H - Math.max(120, H * 0.16) };
+  G = H * 1.6; R = clamp(jw * 0.062, 14, 30);
+  for (const b of S.bugs) { b.x = clamp(b.x, jar.l + b.r, jar.r - b.r); b.y = Math.min(b.y, jar.b - b.r); }
 }
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 200));
 
-// 소리: 게이지 높을수록 높은 음
-function beep(freq, dur = 0.05) {
+/* ---------- audio ---------- */
+let AC = null;
+function unlockAudio() {
   try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = freq; g.gain.value = 0.08;
-    o.connect(g).connect(audio.destination);
-    o.start(); o.stop(audio.currentTime + dur);
-  } catch (_) {}
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const s = AC.createBufferSource(); s.buffer = AC.createBuffer(1, 1, 22050); s.connect(AC.destination); s.start(0);
+  } catch (e) { AC = null; }
 }
-const buzz = p => navigator.vibrate && navigator.vibrate(p);
-
-function render() {
-  const v = Math.round(level);
-  $("fill").style.width = v + "%";
-  $("pct").textContent = v + "%";
-  $("gauge").setAttribute("aria-valuenow", v);
+function tone(f, d, type = 'sine', v = .2, slide = 0, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + .03);
 }
-
-function add(amount) {
-  if (!playing) return;
-  level = Math.min(GOAL, level + amount);
-  document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake");
-  const now = performance.now();
-  if (now - lastBeat > 80) { beep(300 + level * 6); buzz(15); lastBeat = now; }
-  render();
-  if (level >= GOAL) win();
+function noise(d, v = .2, freq = 1200) {
+  if (!AC) return;
+  const n = AC.sampleRate * d | 0, buf = AC.createBuffer(1, n, AC.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = v;
+  s.connect(f).connect(g).connect(AC.destination); s.start();
 }
-
-let startedAt = 0, modeName = "";
-function win() {
-  playing = false;
-  buzz([100, 50, 100, 50, 200]);
-  [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, 0.15), i * 120));
-  $("msg").textContent = makeCommitMessage((performance.now() - startedAt) / 1000, modeName);
-  $("play").hidden = true; $("done").hidden = false;
-  $("hint").textContent = "다시 하려면 아래 버튼을 누르세요.";
-}
-
-function onMotion(e) {
-  const a = e.accelerationIncludingGravity || e.acceleration;
-  if (!a || a.x == null) return;
-  if (last) {
-    const delta = Math.abs(a.x - last.x) + Math.abs(a.y - last.y) + Math.abs(a.z - last.z);
-    if (delta > SHAKE_THRESHOLD) add(delta / 8);
-  }
-  last = { x: a.x, y: a.y, z: a.z };
-}
-
-// 멈추면 게이지 감소
-let prevT = performance.now();
-(function tick(t) {
-  if (playing && level > 0 && level < GOAL) { level = Math.max(0, level - DECAY_PER_SEC * (t - prevT) / 1000); render(); }
-  prevT = t;
-  requestAnimationFrame(tick);
-})(prevT);
-
-function useButtons(reason) {
-  modeName = "버튼";
-  $("mode").textContent = reason + " 버튼을 연타하세요.";
-  $("hint").textContent = "센서 대신 버튼으로 플레이합니다.";
-  $("tapBtn").hidden = false;
-}
-
-async function start() {
-  level = 0; last = null; render();
-  $("start").hidden = true; $("done").hidden = true; $("play").hidden = false;
-  $("tapBtn").hidden = true;
-  $("hint").textContent = "휴대폰을 흔들어 게이지를 100%까지 채우세요.";
-  playing = true; startedAt = performance.now();
-  beep(440); // 사용자 동작 안에서 오디오 잠금 해제
-
-  if (!("DeviceMotionEvent" in window)) return useButtons("이 기기는 흔들기 센서가 없습니다.");
-  // iOS 13+: 버튼 클릭 안에서 권한 요청해야 함
-  if (typeof DeviceMotionEvent.requestPermission === "function") {
-    try {
-      if (await DeviceMotionEvent.requestPermission() !== "granted") return useButtons("센서 권한이 거부됐습니다.");
-    } catch (_) { return useButtons("센서 권한을 받을 수 없습니다."); }
-  }
-  modeName = "흔들기";
-  window.addEventListener("devicemotion", onMotion);
-  $("mode").textContent = "흔드는 중…";
-  // 데스크톱처럼 이벤트가 안 오는 기기는 2초 뒤 버튼으로 전환
-  setTimeout(() => { if (playing && !last) useButtons("센서 신호가 없습니다."); }, 2000);
-}
-
-$("startBtn").onclick = start;
-$("againBtn").onclick = start;
-$("tapBtn").onclick = () => add(6);
-$("copyBtn").onclick = async () => {
-  try { await navigator.clipboard.writeText($("msg").textContent); $("copyBtn").textContent = "복사됨"; }
-  catch (_) { $("copyBtn").textContent = "길게 눌러 복사"; }
-  setTimeout(() => $("copyBtn").textContent = "복사", 1500);
+let lastWhoosh = 0;
+const sfx = {
+  pop(c, gold) { const f = 330 * Math.pow(2, Math.min(c, 24) / 12); tone(f, .13, 'triangle', .22, 1.9); if (gold) { tone(f * 1.5, .25, 'sine', .15, 1.2, .05); tone(f * 2, .3, 'sine', .12, 1, .1); } },
+  whoosh(p) { const n = performance.now(); if (n - lastWhoosh < 90) return; lastWhoosh = n; noise(.14, .05 + p * .08, 600 + p * 1500); },
+  bossHit() { tone(110, .22, 'square', .25, .4); noise(.1, .2, 400); },
+  bossPop() { noise(.8, .55, 900); tone(70, .6, 'sawtooth', .3, .3); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .18, 'square', .1, 1, .25 + i * .07)); },
+  siren() { for (let i = 0; i < 4; i++) tone(i % 2 ? 520 : 780, .18, 'sawtooth', .09, 1, i * .2); },
+  beep(hi) { tone(hi ? 988 : 660, hi ? .3 : .12, 'square', .12); },
+  win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .2, 'triangle', .18, 1, i * .1)); },
+  lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, .28, 'sawtooth', .1, 1, i * .16)); }
 };
+
+/* ---------- game setup ---------- */
+function addBug(k, gold) {
+  const r = gold ? R * 1.1 : R * rnd(.88, 1.12);
+  S.bugs.push({ x:rnd(jar.l + r, jar.r - r), y:jar.t - rnd(20, H * .7), vx:rnd(-80, 80), vy:0, r, e:gold ? '⭐' : k.e,
+    gold:!!gold, hop:!!(k && k.hop), rot:rnd(-.4, .4), m:1 });
+}
+function newGame() {
+  S.bugs = []; fliers = []; parts = []; texts = [];
+  Object.assign(S, { fixed:0, byKind:{}, golden:false, combo:0, maxCombo:0, lastFix:0, score:0, timeLeft:GAME_T, boss:null, bossDone:false, cleared:false, shakes:0 });
+  for (let i = 0; i < N_BUGS; i++) addBug(KINDS[i % KINDS.length]);
+  S.hasGolden = Math.random() < .55;
+  if (S.hasGolden) addBug(null, true);
+  S.total = S.bugs.length + 1; // +1 = 💣 boss
+  playT = 0; updateHud();
+}
+
+/* ---------- physics ---------- */
+function step(dt) {
+  grav.x += (tgtGrav.x - grav.x) * Math.min(1, dt * 8);
+  grav.y += (tgtGrav.y - grav.y) * Math.min(1, dt * 8);
+  const bugs = S.bugs, play = S.phase === 'play';
+  for (const b of bugs) {
+    const gf = b.gold ? .55 : 1;
+    b.vx += grav.x * G * dt * gf; b.vy += grav.y * G * dt * gf;
+    const floor = b.y > jar.b - b.r - 3;
+    if (floor && !b.boss) { // bugs crawl around on the floor
+      b.vx += rnd(-1, 1) * 900 * dt;
+      if (b.hop && Math.random() < dt * .5) { b.vy -= G * rnd(.25, .4); b.vx += rnd(-200, 200); }
+    }
+    const damp = Math.pow(.55, dt); b.vx *= damp; b.vy *= Math.pow(.85, dt);
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    b.rot += b.vx * dt * .01; b.rot *= .98;
+    if (b.x < jar.l + b.r) { b.x = jar.l + b.r; b.vx = Math.abs(b.vx) * .5; }
+    if (b.x > jar.r - b.r) { b.x = jar.r - b.r; b.vx = -Math.abs(b.vx) * .5; }
+    if (b.y > jar.b - b.r) { b.y = jar.b - b.r; b.vy = -Math.abs(b.vy) * .22; b.vx *= .9; }
+    if (b.boss) {
+      if (b.y < jar.t + b.r) { b.y = jar.t + b.r; b.vy = Math.abs(b.vy) * .3; }
+      b.hitT = Math.max(0, b.hitT - dt);
+      if (play && performance.now() - b.lastHit > 1400 && b.hp < b.maxHp) { b.regen += dt; if (b.regen > .8) { b.regen = 0; b.hp++; } }
+    }
+  }
+  for (let i = 0; i < bugs.length; i++) for (let j = i + 1; j < bugs.length; j++) {
+    const a = bugs[i], c = bugs[j], dx = c.x - a.x, dy = c.y - a.y, mn = a.r + c.r, d2 = dx * dx + dy * dy;
+    if (d2 >= mn * mn || d2 < .01) continue;
+    const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = mn - d, ia = 1 / a.m, ic = 1 / c.m, it = ia + ic;
+    a.x -= nx * ov * ia / it; a.y -= ny * ov * ia / it; c.x += nx * ov * ic / it; c.y += ny * ov * ic / it;
+    const vn = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+    if (vn < 0) { const im = -1.25 * vn / it; a.vx -= im * nx * ia; a.vy -= im * ny * ia; c.vx += im * nx * ic; c.vy += im * ny * ic; }
+  }
+  if (play) for (let i = bugs.length - 1; i >= 0; i--) { const b = bugs[i]; if (!b.boss && b.y < jar.t - b.r * 1.2) fix(b, i); }
+}
+
+/* ---------- shaking ---------- */
+function onShake(dx, dy, p) {
+  if (S.phase !== 'play') return;
+  p = clamp(p, .2, 1.3); S.shakes++;
+  const n = Math.abs(dx) + Math.abs(dy) + 1, sx = dx / n;
+  for (const b of S.bugs) {
+    if (b.boss) { b.vx += sx * H * .3 * p; b.vy -= H * .35 * p; continue; }
+    b.vy -= p * H * rnd(.7, 1.6);
+    b.vx += sx * H * .6 * p + rnd(-.35, .35) * H * p;
+  }
+  sfx.whoosh(p); kick(.08 + p * .12);
+  if (S.boss && !S.bossDone && p >= .55) hitBoss(p);
+}
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity, l = e.acceleration;
+  if (!a || a.x == null) return;
+  gotMotion = true;
+  let dx, dy, m;
+  if (l && l.x != null) { dx = l.x; dy = l.y; m = Math.hypot(l.x, l.y, l.z || 0); }
+  else { if (!lastAcc) { lastAcc = { x:a.x, y:a.y, z:a.z }; return; } dx = a.x - lastAcc.x; dy = a.y - lastAcc.y; m = Math.hypot(dx, dy, (a.z || 0) - (lastAcc.z || 0)); }
+  lastAcc = { x:a.x, y:a.y, z:a.z };
+  const now = performance.now();
+  if (m > 11 && now - lastShake > 110) { lastShake = now; onShake(dx, -dy, (m - 7) / 20); }
+}
+function onOrient(e) {
+  if (e.gamma == null || touchG) return;
+  gotOrient = true;
+  let gx = Math.sin(clamp(e.gamma, -70, 70) * Math.PI / 180), gy = Math.sin(clamp(e.beta, -20, 90) * Math.PI / 180);
+  // shortcut: landscape rotation mapping not hardware-verified; portrait is the tested path
+  const ang = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180;
+  const rx = gx * Math.cos(ang) + gy * Math.sin(ang), ry = -gx * Math.sin(ang) + gy * Math.cos(ang);
+  tgtGrav = { x:clamp(rx, -.9, .9), y:Math.max(.3, ry) }; // floor at .3: tilting alone can't pour bugs out, you must shake
+}
+function touchGrav(x, y) {
+  const dx = x - (jar.l + jar.r) / 2, dy = y - (jar.t + jar.b) / 2, d = Math.hypot(dx, dy) || 1;
+  tgtGrav = { x:clamp(dx / d, -.9, .9), y:Math.max(.3, dy / d) };
+}
+cv.addEventListener('pointerdown', e => { if (S.mode !== 'touch') return; touchG = 1; touchGrav(e.clientX, e.clientY); });
+cv.addEventListener('pointermove', e => { if (touchG) touchGrav(e.clientX, e.clientY); });
+const relG = () => { touchG = null; if (S.mode === 'touch') tgtGrav = { x:0, y:1 }; };
+cv.addEventListener('pointerup', relG); cv.addEventListener('pointercancel', relG);
+$('shakeBtn').addEventListener('pointerdown', e => {
+  e.preventDefault(); const b = e.currentTarget; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 80);
+  const a = rnd(-Math.PI * .85, -Math.PI * .15); onShake(Math.cos(a) * 20, -Math.sin(a) * 20, rnd(.6, .95)); vib(10);
+});
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); onShake(rnd(-20, 20), 20, .85); } });
+
+/* ---------- events: fix / boss ---------- */
+function fix(b, i) {
+  S.bugs.splice(i, 1); S.fixed++;
+  S.byKind[b.e] = (S.byKind[b.e] || 0) + 1;
+  const now = performance.now();
+  S.combo = now - S.lastFix < 600 ? S.combo + 1 : 1; S.lastFix = now; S.maxCombo = Math.max(S.maxCombo, S.combo);
+  let pts = 100 + (S.combo - 1) * 25;
+  if (b.gold) { pts += 500; S.golden = true; banner('⭐ 황금 버그 포획! +500', '#facc15'); }
+  S.score += pts;
+  fliers.push({ e:b.e, x:b.x, y:b.y, vx:b.vx * .3 + rnd(-150, 150), vy:Math.min(b.vy, -500) - 300, rot:b.rot, vr:rnd(-12, 12), s:b.r * 2 });
+  burst(b.x, jar.t, b.gold ? ['#facc15', '#fff7ae', '#fbbf24'] : ['#4ade80', '#22d3ee', '#a78bfa', '#f472b6'], b.gold ? 30 : 12, 1);
+  const tag = TAGS[Math.random() * TAGS.length | 0];
+  float(b.x, jar.t - 20, '+' + pts + (Math.random() < .35 ? ' ' + (tag === '#0' ? '#' + (100 + Math.random() * 900 | 0) + ' closed' : tag) : ''), b.gold ? '#facc15' : '#a7f3d0');
+  sfx.pop(S.combo, b.gold); vib(b.gold ? [30, 30, 80] : 12);
+  if (S.combo >= 3) comboFx();
+  updateHud();
+}
+function spawnBoss() {
+  const r = R * 2.3, b = { x:(jar.l + jar.r) / 2, y:jar.t + r + 2, vx:0, vy:200, r, e:'💣', boss:true, m:6, hp:BOSS_HP, maxHp:BOSS_HP, hitT:0, lastHit:0, regen:0, rot:0 };
+  S.bugs.push(b); S.boss = b;
+  banner('💣 머지 충돌 발생!<br><small>세게, 연속으로 흔들어!</small>', '#ff6b81', 1800);
+  sfx.siren(); vib([200, 80, 200]); flash('#ff3355', .35); kick(.6);
+}
+function hitBoss(p) {
+  const b = S.boss; b.hp -= p >= 1 ? 2 : 1; b.hitT = .15; b.lastHit = performance.now(); b.regen = 0;
+  sfx.bossHit(); vib(40); burst(b.x, b.y, ['#ff6b81', '#ffd166'], 6, .5);
+  float(b.x + rnd(-20, 20), b.y - b.r - 10, p >= 1 ? '-2 💥' : '-1', '#ff6b81');
+  if (b.hp <= 0) popBoss();
+}
+function popBoss() {
+  const b = S.boss, i = S.bugs.indexOf(b); if (i >= 0) S.bugs.splice(i, 1);
+  S.bossDone = true; S.fixed++; S.score += 1000;
+  burst(b.x, b.y, ['#ff6b81', '#ffd166', '#fff', '#f97316', '#a78bfa'], 70, 2.2);
+  float(b.x, b.y - 30, 'MERGED! +1000', '#ffd166');
+  banner('✅ 머지 충돌 해결!', '#4ade80'); sfx.bossPop(); vib([80, 40, 80, 40, 300]); flash('#ffffff', .7); kick(1.2);
+  // the blast blows remaining bugs upward too
+  for (const o of S.bugs) { o.vy -= H * rnd(.8, 1.5); o.vx += (o.x - b.x) * 3; }
+  updateHud();
+}
+
+/* ---------- juice ---------- */
+function burst(x, y, cols, n, sp) {
+  for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), v = rnd(100, 420) * sp;
+    parts.push({ x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v - 150, life:rnd(.5, 1), t:0, c:cols[i % cols.length], s:rnd(2, 5) }); }
+}
+function float(x, y, txt, c) { texts.push({ x, y, txt, c, t:0 }); }
+function kick(a) { if (!RM) shakeT = Math.min(1.2, shakeT + a); }
+function flash(c, o) { const f = $('flash'); f.style.background = c; f.animate([{ opacity:RM ? o * .4 : o }, { opacity:0 }], { duration:280 }); }
+function banner(html, c, ms = 1200) {
+  const el = $('banner'); el.innerHTML = html; el.style.color = c;
+  el.animate([{ opacity:0, transform:'scale(.6)' }, { opacity:1, transform:'scale(1.05)', offset:.15 }, { opacity:1, transform:'scale(1)', offset:.8 }, { opacity:0 }], { duration:ms });
+}
+function comboFx() {
+  const c = S.combo, hue = (c * 37) % 360, el = $('combo');
+  el.textContent = c + ' COMBO!' + (c >= 10 ? ' 🔥' : ''); el.style.color = `hsl(${hue} 95% 65%)`;
+  el.animate([{ opacity:1, transform:'scale(1.6) rotate(-6deg)' }, { opacity:1, transform:'scale(1) rotate(0)', offset:.3 }, { opacity:0, transform:'scale(.9)' }], { duration:700 });
+  flash(`hsl(${hue} 90% 55%)`, Math.min(.35, .1 + c * .02)); kick(.15 + c * .04);
+  if (c % 5 === 0) vib([20, 20, 20]);
+}
+function updateHud() {
+  $('gfill').style.width = (S.fixed / S.total * 100) + '%';
+  $('count').textContent = '🐛 남은 버그 ' + (S.total - S.fixed);
+  $('scoreH').textContent = S.score.toLocaleString();
+}
+
+/* ---------- drawing ---------- */
+function emoji(e, x, y, s, rot) {
+  ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot);
+  ctx.font = (s | 0) + 'px ' + FONT; ctx.fillText(e, 0, s * .05); ctx.restore();
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function draw(now) {
+  ctx.fillStyle = '#0d0b1a'; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (shakeT > 0) ctx.translate(rnd(-1, 1) * shakeT * 14, rnd(-1, 1) * shakeT * 14);
+  // dotted backdrop
+  ctx.fillStyle = '#ffffff0d';
+  for (let y = 20; y < H; y += 28) for (let x = (y / 28 % 2) * 14 + 10; x < W; x += 28) ctx.fillRect(x, y, 2, 2);
+  const { l, r, t, b } = jar;
+  // jar back glass
+  rr(l - 8, t - 4, r - l + 16, b - t + 14, 26); ctx.fillStyle = 'rgba(150,190,255,.06)'; ctx.fill();
+  ctx.fillStyle = '#ffffff10'; ctx.font = '800 ' + Math.round((r - l) * .09) + 'px ui-monospace,Menlo,Consolas,monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('legacy_code.js', (l + r) / 2, (t + b) / 2);
+  // escape hint above the rim
+  if (S.phase === 'play' && playT < 4) { ctx.globalAlpha = .55 + .45 * Math.sin(now / 150); ctx.fillStyle = '#a7f3d0'; ctx.font = '800 16px system-ui,sans-serif'; ctx.fillText('⬆ 입구 밖으로 털어내기 ⬆', (l + r) / 2, t - 26); ctx.globalAlpha = 1; }
+  // bugs
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const o of S.bugs) {
+    if (o.boss) {
+      const pulse = 1 + Math.sin(now / 120) * .05, jx = o.hitT ? rnd(-6, 6) : 0;
+      ctx.shadowColor = '#ff3355'; ctx.shadowBlur = 25 + Math.sin(now / 100) * 10;
+      emoji('💣', o.x + jx, o.y, o.r * 2 * pulse, Math.sin(now / 200) * .15); ctx.shadowBlur = 0;
+      const bw = o.r * 2.2, bx = o.x - bw / 2, by = o.y - o.r - 18;
+      rr(bx, by, bw, 9, 4); ctx.fillStyle = '#000a'; ctx.fill();
+      rr(bx, by, bw * o.hp / o.maxHp, 9, 4); ctx.fillStyle = o.hitT ? '#fff' : '#ff4d6d'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '800 11px system-ui,sans-serif'; ctx.fillText('CONFLICT', o.x, by - 9);
+    } else if (o.gold) {
+      ctx.shadowColor = '#facc15'; ctx.shadowBlur = 18 + Math.sin(now / 90) * 8;
+      emoji('⭐', o.x, o.y, o.r * 2, now / 300); ctx.shadowBlur = 0;
+    } else emoji(o.e, o.x, o.y, o.r * 2, o.rot + Math.sin(now / 90 + o.x) * .08);
+  }
+  // front glass: walls + rim + shine
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(200,225,255,.45)';
+  ctx.beginPath(); ctx.moveTo(l - 8, t - 4); ctx.lineTo(l - 8, b - 16); ctx.arcTo(l - 8, b + 10, l + 20, b + 10, 26);
+  ctx.lineTo(r - 20, b + 10); ctx.arcTo(r + 8, b + 10, r + 8, b - 16, 26); ctx.lineTo(r + 8, t - 4); ctx.stroke();
+  rr(l - 16, t - 12, 14, 18, 6); ctx.fillStyle = 'rgba(200,225,255,.35)'; ctx.fill();
+  rr(r + 2, t - 12, 14, 18, 6); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.07)'; rr(l + 6, t + 16, 12, (b - t) * .7, 6); ctx.fill();
+  // fliers, particles, floating text
+  for (const f of fliers) { ctx.globalAlpha = clamp(1 - f.t * .9, 0, 1); emoji(f.e, f.x, f.y, f.s * (1 + f.t * .6), f.rot); }
+  ctx.globalAlpha = 1;
+  for (const p of parts) { ctx.globalAlpha = clamp(1 - p.t / p.life, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+  ctx.globalAlpha = 1; ctx.font = '900 18px system-ui,sans-serif';
+  for (const x of texts) { ctx.globalAlpha = clamp(1.2 - x.t, 0, 1); ctx.fillStyle = '#000'; ctx.fillText(x.txt, x.x + 2, x.y - x.t * 60 + 2); ctx.fillStyle = x.c; ctx.fillText(x.txt, x.x, x.y - x.t * 60); }
+  ctx.globalAlpha = 1; ctx.restore();
+}
+function fx(dt) {
+  for (const f of fliers) { f.vy += G * .5 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; f.t += dt; }
+  fliers = fliers.filter(f => f.t < 1.4);
+  for (const p of parts) { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.t += dt; }
+  parts = parts.filter(p => p.t < p.life);
+  for (const x of texts) x.t += dt; texts = texts.filter(x => x.t < 1.2);
+  shakeT = Math.max(0, shakeT - dt * 3);
+}
+
+/* ---------- loop ---------- */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.033, (now - last) / 1000); last = now;
+  step(dt / 2); step(dt / 2); fx(dt);
+  if (S.phase === 'play') {
+    playT += dt; S.timeLeft = Math.max(0, S.timeLeft - dt);
+    const te = $('time'); te.textContent = S.timeLeft.toFixed(1); te.classList.toggle('low', S.timeLeft < 6);
+    const left = S.bugs.filter(b => !b.boss).length;
+    if (!S.boss && !S.bossDone && (S.timeLeft <= 11 || left === 0)) spawnBoss();
+    if (S.bossDone && S.bugs.length === 0) end(true);
+    else if (S.timeLeft <= 0) end(false);
+  }
+  draw(now); requestAnimationFrame(loop);
+}
+
+/* ---------- flow ---------- */
+function show(id) { for (const s of ['title', 'countdown', 'result']) $(s).classList.toggle('hidden', s !== id); }
+async function start() {
+  unlockAudio();
+  const DM = window.DeviceMotionEvent, DO = window.DeviceOrientationEvent, reqs = [];
+  // both requestPermission calls start synchronously inside the tap gesture (iOS requirement)
+  if (DM && typeof DM.requestPermission === 'function') reqs.push(DM.requestPermission().catch(() => 'denied'));
+  if (DO && typeof DO.requestPermission === 'function') reqs.push(DO.requestPermission().catch(() => 'denied'));
+  S.phase = 'count'; newGame(); show('countdown'); $('cdMode').textContent = '센서 확인 중…';
+  const res = await Promise.all(reqs);
+  motionDenied = res.length > 0 && res[0] !== 'granted';
+  if (DM && !motionDenied && !listening) { listening = true; addEventListener('devicemotion', onMotion); addEventListener('deviceorientation', onOrient); }
+  gotMotion = false; S.mode = '';
+  const decide = () => {
+    S.mode = gotMotion && !motionDenied ? 'sensor' : 'touch';
+    if (S.mode === 'touch') tgtGrav = { x:0, y:1 };
+    const txt = S.mode === 'sensor' ? '📱 센서 모드 · 폰을 흔들고 기울이세요' : '👆 터치 모드 · 흔들기 버튼 연타 + 화면 드래그로 기울이기';
+    $('mode').textContent = txt; $('cdMode').textContent = txt + (motionDenied ? ' (센서 권한 거부됨)' : '');
+  };
+  if (!DM || motionDenied) decide(); else setTimeout(decide, 1500);
+  let n = 3; $('cdNum').textContent = n; sfx.beep();
+  const tick = setInterval(() => {
+    n--;
+    if (n > 0) { $('cdNum').textContent = n; sfx.beep(); return; }
+    clearInterval(tick); if (!S.mode) decide();
+    $('cdNum').textContent = '털어!'; sfx.beep(true); vib(60);
+    setTimeout(() => {
+      show(null); $('hud').classList.remove('hidden'); $('shakeBtn').classList.toggle('hidden', S.mode !== 'touch');
+      S.phase = 'play'; last = performance.now();
+    }, 350);
+  }, 750);
+}
+function end(clear) {
+  if (S.phase !== 'play') return;
+  S.phase = 'end'; S.cleared = clear;
+  if (clear) { S.score += Math.round(S.timeLeft * 100); sfx.win(); vib([50, 50, 50, 50, 200]); banner('🎉 저장소 클린!', '#4ade80', 900); }
+  else { sfx.lose(); banner('⏰ 시간 초과!', '#ff6b81', 900); }
+  const b = best(), isBest = S.score > b;
+  try { if (isBest) localStorage.setItem('bugShakerBest', S.score); } catch (e) {}
+  setTimeout(() => showResult(isBest, Math.max(b, S.score)), 1000);
+}
+function rank(s) {
+  return s >= 6000 ? '🧙 10x 엔지니어' : s >= 4500 ? '🦸 프로덕션의 수호자' : s >= 3200 ? '🛠️ 믿음직한 시니어'
+    : s >= 2000 ? '☕ 커피로 돌아가는 미들' : s >= 1000 ? '🙈 "제 로컬에선 되는데요"' : '🔥 금요일 오후 6시 배포범';
+}
+function commitMsg() {
+  const scope = SCOPES[Math.random() * SCOPES.length | 0], tb = S.total - 1, fb = S.fixed - (S.bossDone ? 1 : 0);
+  const used = (GAME_T - S.timeLeft).toFixed(1), ratio = S.fixed / S.total, hash = Math.random().toString(16).slice(2, 9);
+  let type, subj, pre = '', foot = '';
+  if (S.cleared && (+used <= 20 || S.maxCombo >= 6)) { type = 'feat!'; subj = `버그 ${tb}마리 전멸, 무결점 릴리스`; foot = '\n\nBREAKING CHANGE: 버그가 0개가 되어 QA팀이 할 일이 없어짐'; }
+  else if (S.cleared) { type = 'perf'; subj = `버그 ${tb}마리 ${used}초 만에 전량 제거`; }
+  else if (ratio >= .6) { type = 'fix'; subj = `버그 ${fb}/${tb}마리 털어냄`; }
+  else if (ratio >= .3) { type = 'chore'; subj = `버그 일부(${fb}마리) 정리, 나머지는 못 본 척`; }
+  else { type = 'revert'; subj = `"버그 털기" 시도 롤백 (${fb}마리만 제거)`; pre = `This reverts commit ${hash}.\n\n`; }
+  const lines = KINDS.map(k => S.byKind[k.e] ? `- ${k.e} x${S.byKind[k.e]} 제거` : '').filter(Boolean);
+  if (S.hasGolden) lines.push(S.golden ? '- ⭐ 황금 버그 포획 (+500)' : '- ⭐ 황금 버그 놓침 (프로덕션으로 도주)');
+  lines.push(S.bossDone ? '- 💣 머지 충돌 해결 (+1000)' : S.boss ? `- 💣 머지 충돌 미해결 (HP ${Math.max(0, S.boss.hp)}/${BOSS_HP}, 다음 사람이 해결 예정)` : '- 💣 머지 충돌 발견 못 함');
+  const leftN = S.total - S.fixed;
+  if (leftN > 0) lines.push(`- 남은 버그 ${leftN}마리는 다음 스프린트로 이관`);
+  lines.push(`- 최대 콤보 x${S.maxCombo}`, `- 소요 시간 ${used}초`, `- 흔든 횟수 ${S.shakes}회`);
+  const by = S.mode === 'sensor' ? 'Shaken-by: 📱 진짜로 폰 흔듦' : 'Tapped-by: 👆 엄지 연타';
+  return { head:`${type}(${scope}): ${subj}`, body:`${pre}${lines.join('\n')}\n\n${by}${foot}` };
+}
+function showResult(isBest, bst) {
+  S.phase = 'result'; $('hud').classList.add('hidden'); $('shakeBtn').classList.add('hidden');
+  const m = commitMsg(); S.commit = m.head + '\n\n' + m.body;
+  $('rTitle').textContent = S.cleared ? '🎉 저장소 클린!' : (S.fixed / S.total >= .6 ? '⏰ 거의 다 털었다!' : '⏰ 시간 초과');
+  $('rScore').textContent = S.score.toLocaleString();
+  $('rRank').textContent = rank(S.score);
+  $('rBest').textContent = (isBest ? '🏆 신기록! ' : '') + '최고 점수 ' + bst.toLocaleString();
+  const pre = $('msg'); pre.textContent = ''; const h = document.createElement('span'); h.className = 't'; h.textContent = m.head;
+  pre.append(h, '\n\n' + m.body);
+  $('copyBtn').textContent = '📋 커밋 메시지 복사';
+  $('shareBtn').classList.toggle('hidden', !navigator.share);
+  show('result'); $('result').scrollTop = 0;
+}
+function selectMsg() { const rg = document.createRange(); rg.selectNodeContents($('msg')); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); }
+$('copyBtn').addEventListener('click', async () => {
+  const btn = $('copyBtn');
+  try { await navigator.clipboard.writeText(S.commit); btn.textContent = '✅ 복사됨!'; }
+  catch (e) { selectMsg(); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} btn.textContent = ok ? '✅ 복사됨!' : '👆 선택됨 — 길게 눌러 복사'; }
+});
+$('shareBtn').addEventListener('click', () => {
+  navigator.share({ title:'버그 털기 🐛', text:`버그 털기 ${S.score.toLocaleString()}점 · ${rank(S.score)}\n\n$ git commit -m\n${S.commit}`, url:location.href }).catch(() => {});
+});
+$('startBtn').addEventListener('click', start);
+$('againBtn').addEventListener('click', start);
+document.addEventListener('touchmove', e => { if (S.phase !== 'result') e.preventDefault(); }, { passive:false });
+
+window.__game = { shake:(dx = 0, dy = 20) => onShake(dx, dy, Math.hypot(dx, dy) / 20), start, get state() { return S; } };
+
+resize(); newGame();
+$('bestT').textContent = best() ? '🏆 최고 점수 ' + best().toLocaleString() : '';
+requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>
